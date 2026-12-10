@@ -16,6 +16,8 @@ export interface UiSource {
   category: string;
   sheetName?: string;
   score: number;
+  /** Địa chỉ bản PDF để xem (tài liệu Docuzen). App cũ bỏ qua trường này. */
+  viewUrl?: string;
 }
 
 // Câu trả lời ngắn: lời chào, câu đáp ngoài lề, câu báo không có thông tin.

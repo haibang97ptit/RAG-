@@ -138,9 +138,24 @@ export function pickSourceFile(rows: { FilePath: string; RoleID: number | null }
   return best && rank(best) !== Infinity ? best.FilePath : null;
 }
 
+/**
+ * File nên cho người dùng XEM của một phiên bản: ngược với pickSourceFile, .pdf trước (giống bản in, mở được
+ * ngay trong app / trình duyệt), không có thì .docx. RoleID 11 trước, như pickSourceFile.
+ */
+export function pickViewFile(rows: { FilePath: string; RoleID: number | null }[]): string | null {
+  const rank = (r: { FilePath: string; RoleID: number | null }) => {
+    const ext = path.extname(r.FilePath.replace(/\\/g, "/")).toLowerCase();
+    const base = { ".pdf": 0, ".docx": 10, ".xlsx": 20, ".xls": 20 }[ext];
+    return base === undefined ? Infinity : base + (r.RoleID === 11 ? 0 : 1);
+  };
+  const best = [...rows].sort((a, b) => rank(a) - rank(b))[0];
+  return best && rank(best) !== Infinity ? best.FilePath : null;
+}
+
 export interface DocuzenCatalog {
   files: IndexedFile[];
   sourceByDocumentId: Map<number, string | null>; // FilePath (như lưu trong database) của file nên đọc
+  viewByDocumentId: Map<number, string | null>; // FilePath của file nên cho người dùng xem (PDF trước)
 }
 
 /** Đọc danh mục + file nguồn từ database, không qua cache (dùng cho script index). */
@@ -153,10 +168,13 @@ export async function loadDocuzenCatalog(): Promise<DocuzenCatalog> {
     byVersion.set(row.DocVID, [...(byVersion.get(row.DocVID) ?? []), row]);
   }
   const sourceByDocumentId = new Map<number, string | null>();
+  const viewByDocumentId = new Map<number, string | null>();
   for (const f of files) {
-    sourceByDocumentId.set(f.docuzen!.documentId, pickSourceFile(byVersion.get(f.docuzen!.versionId) ?? []));
+    const rows = byVersion.get(f.docuzen!.versionId) ?? [];
+    sourceByDocumentId.set(f.docuzen!.documentId, pickSourceFile(rows));
+    viewByDocumentId.set(f.docuzen!.documentId, pickViewFile(rows));
   }
-  return { files, sourceByDocumentId };
+  return { files, sourceByDocumentId, viewByDocumentId };
 }
 
 let cache: { catalog: DocuzenCatalog; loadedAt: number } | null = null;
@@ -215,6 +233,21 @@ export async function currentSourceOf(documentId: number): Promise<{ file: Index
   const file = catalog.files.find((f) => f.docuzen?.documentId === documentId);
   const sourcePath = catalog.sourceByDocumentId.get(documentId);
   return file && sourcePath ? { file, sourcePath } : null;
+}
+
+/**
+ * Địa chỉ để người dùng xem tài liệu (bản PDF của phiên bản hiện hành trên file server Docuzen).
+ * Chỉ cho đường dẫn "docuzen://<id>"; tài liệu SMB, chưa bật Docuzen hoặc lỗi database → undefined.
+ */
+export async function docuzenViewUrlOf(filePath: string): Promise<string | undefined> {
+  const documentId = docuzenDocumentId(filePath);
+  if (documentId === null || !config.docuzenEnabled) return undefined;
+  try {
+    const viewPath = (await cachedCatalog()).viewByDocumentId.get(documentId);
+    return viewPath ? docuzenFileUrl(viewPath) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** "docuzen://123" → 123; đường dẫn khác → null. */

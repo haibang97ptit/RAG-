@@ -33,6 +33,7 @@ import {
   type Intent,
 } from "./llmService.js";
 import { selectDisplayedSources, type UiSource } from "./citedSources.js";
+import { docuzenViewUrlOf } from "./docuzenCatalog.js";
 import { answerDataForQualzen, QUALZEN_LIST_HEADING } from "./qualzenAssistant.js";
 import { findOverlapContext, type OverlapContext } from "./overlapFinder.js";
 import { INVENTORY_LIST_HEADING, docLookupReplyFor, inventoryReplyFor, type InventoryReply } from "./docInventory.js";
@@ -617,11 +618,13 @@ async function prepareAnswer(
     const key = `${r.fileName}::${r.sheetName || ""}`;
     if (!seenFiles.has(key)) {
       seenFiles.add(key);
+      const viewUrl = await docuzenViewUrlOf(r.filePath);
       retrievedSources.push({
         fileName: r.fileName,
         category: r.category,
         sheetName: r.sheetName,
         score: Math.round(r.score * 1000) / 1000,
+        ...(viewUrl ? { viewUrl } : {}),
       });
     }
   }
