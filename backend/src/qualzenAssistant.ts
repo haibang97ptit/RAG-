@@ -401,7 +401,13 @@ async function runPlan(plan: QualzenPlan): Promise<Record<string, unknown>> {
 
   const result = await searchCapas(
     pool,
-    { number: plan.number, keyword: plan.keyword, relatedDocPatterns: plan.relatedDocPatterns, ...dates },
+    {
+      number: plan.number,
+      department: plan.department,
+      keyword: plan.keyword,
+      relatedDocPatterns: plan.relatedDocPatterns,
+      ...dates,
+    },
     limit,
     textChars
   );

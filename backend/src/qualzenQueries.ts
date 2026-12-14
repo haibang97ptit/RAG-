@@ -640,6 +640,7 @@ export interface CapaFilters {
   number?: string | null;
   relatedDocPatterns?: string[] | null;
   sourceEventNumber?: string | null; // mã sự kiện gốc: DR/..., LIR/..., OOS/...
+  department?: string | null; // mã phòng trong số phiếu: CAPA/FRM/QC/2026/159 → QC
   keyword?: string | null;
   createdFrom?: string | null;
   createdTo?: string | null;
@@ -660,6 +661,9 @@ function capaWhere(request: sql.Request, f: CapaFilters): Where {
   where.code("p.CAPA_Number", parseCodeFragment(f.number));
   const source = parseCodeFragment(f.sourceEventNumber);
   if (source?.exact) where.add(`p.QualityEvent_Number = ${where.param(sql.NVarChar, source.exact)}`);
+  if (f.department && DEPT_CODES.includes(f.department.toUpperCase())) {
+    where.add(`p.CAPA_Number LIKE ${where.param(sql.NVarChar, `%/${f.department.toUpperCase()}/%`)}`);
+  }
   if (f.keyword?.trim()) {
     const p = where.param(sql.NVarChar, likePattern(f.keyword.trim()));
     where.add(`(ap.RootCause_Details LIKE ${p} OR ap.Capa_ActionDesc LIKE ${p} OR ap.QEorNCorOthers LIKE ${p})`);
